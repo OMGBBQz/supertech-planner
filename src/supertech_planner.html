@@ -1,0 +1,342 @@
+<title>Super Tech Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: budget bar on top, results left, settings (levels + stat weights) right; stacks on phones.
+   Palette: cold slate neutrals biased toward one teal accent. Type: condensed display, humanist body, mono for numbers. */
+:root {
+  --bg: #f1f5f7; --surface: #ffffff; --fg: #14202a; --muted: #566876; --line: #d3dde3;
+  --accent: #0a6f86; --accent-soft: #dcf0f4; --accent-fg: #ffffff; --warn: #9a5b00;
+  --display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --body: "Source Sans 3", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1419; --surface: #141d24; --fg: #e3ecf1; --muted: #93a5b2; --line: #263540;
+    --accent: #5fc3d6; --accent-soft: #12303a; --accent-fg: #06222a; --warn: #e0a64a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1419; --surface: #141d24; --fg: #e3ecf1; --muted: #93a5b2; --line: #263540;
+  --accent: #5fc3d6; --accent-soft: #12303a; --accent-fg: #06222a; --warn: #e0a64a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; }
+h1, h2 { font-family: var(--display); font-weight: 700; margin: 0; text-wrap: balance; letter-spacing: .01em; }
+h1 { font-size: 30px; line-height: 1.1; }
+h2 { font-size: 17px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+p { margin: 0; }
+.sub { color: var(--muted); max-width: 70ch; margin-top: 4px; }
+.num, input[type=number] { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: end; gap: 14px 20px; }
+.field { display: grid; gap: 4px; }
+.field label, .lab { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+input[type=number] { width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 7px 8px; font-size: 14px; }
+input[type=number]:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#n { width: 11ch; font-size: 20px; padding: 8px 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; font-size: 13px; cursor: pointer; background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button.primary:hover { color: var(--accent-fg); filter: brightness(1.08); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 330px); gap: 18px; align-items: start; }
+@media (max-width: 880px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.col { display: grid; gap: 18px; min-width: 0; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 18px; }
+.sum b { display: block; font-family: var(--mono); font-weight: 500; font-size: 20px; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+td.r, th.r { text-align: right; } td.r { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+tr.idle td { color: var(--muted); }
+.sig { font-family: var(--mono); font-size: 12px; background: var(--accent-soft); color: var(--accent); padding: 1px 6px; border-radius: 3px; }
+.arrow { color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px 14px; margin-top: 10px; }
+.stat b { display: block; font-family: var(--mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+.stat.zero b { color: var(--muted); }
+ol.order { margin: 10px 0 0; padding-left: 1.6em; display: grid; gap: 3px; }
+ol.order li { padding-left: 4px; }
+ol.order .c { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.wgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
+.lgrid { display: grid; grid-template-columns: 1fr 84px; gap: 8px 10px; margin-top: 10px; align-items: center; }
+.note { font-size: 13px; color: var(--muted); }
+.warn { color: var(--warn); font-size: 13px; }
+details > summary { cursor: pointer; font-family: var(--display); font-weight: 700; font-size: 17px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+details > div { margin-top: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+footer { font-size: 13px; color: var(--muted); display: grid; gap: 6px; max-width: 90ch; }
+@media (prefers-reduced-motion: no-preference) { button { transition: border-color .12s, color .12s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Super Tech Planner</h1>
+    <p class="sub">Enter your Supercomputing Chips. The planner picks the target level for each of your eleven techs that maximises weighted stat gain, exactly, using the full 180-level ladder.</p>
+  </header>
+
+  <section class="panel bar" aria-label="Budget">
+    <div class="field"><label for="n">Supercomputing Chips</label><input id="n" type="number" min="0" step="1" value="33800" inputmode="numeric"></div>
+    <div class="chips" id="presets" aria-label="Example budgets"></div>
+    <label for="tier" style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input id="tier" type="checkbox" checked style="width:18px;height:18px;accent-color:var(--accent)"> Full 20-level tiers only</label>
+    <p class="note" style="flex-basis:100%">Pre-filled with 33,800 chips. A Core of Timeflow counts as 3 chips if you add them in.</p>
+  </section>
+
+  <div class="layout">
+    <div class="col">
+      <section class="panel" aria-live="polite">
+        <div class="summary" id="summary"></div>
+        <p class="warn" id="warn" hidden></p>
+      </section>
+
+      <section class="panel">
+        <h2>Plan by tech</h2>
+        <div class="scroll"><table id="plan"></table></div>
+      </section>
+
+      <section class="panel">
+        <div class="bar" style="justify-content:space-between;align-items:center">
+          <h2>Stat points gained</h2><button id="copy" class="primary" type="button">Copy plan as text</button>
+        </div>
+        <p class="lab" style="margin-top:10px">Signature</p>
+        <div class="stats" id="sigstats"></div>
+        <p class="lab" style="margin-top:14px">Rotating base stats (+0.2 per level)</p>
+        <div class="stats" id="basestats"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Buy order</h2>
+        <p class="note" style="margin-top:4px">Best value per chip first, one tier at a time within each tech. The final levels are what matter. If you earn more chips later, re-run with your new levels and total.</p>
+        <ol class="order" id="order"></ol>
+      </section>
+
+      <section class="panel">
+        <h2>Points per level</h2>
+        <p class="note" style="margin-top:4px">The cost ladder, the same for every tech. Chips per level inside each 20-level tier, what the tier costs, and the running total from level 0.</p>
+        <div class="scroll"><table id="ladder"></table></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <details open><summary>Current levels</summary>
+          <div><div class="lgrid" id="levels"></div>
+          <p class="note" style="margin-top:10px">Pre-filled from the author's table. Edit after you spend chips to plan the next round. Your settings are saved in this browser only.</p>
+          <div class="row" style="margin-top:8px"><button type="button" id="share">Copy share link</button><button type="button" id="reset">Reset to defaults</button></div></div>
+        </details>
+      </section>
+      <section class="panel">
+        <details open><summary>Stat weights</summary>
+          <div>
+            <p class="note">Value of one stat point, in points of Chillosaurus's average margin of victory. The default numbers come from WFSIM, in two parts. About 70% is real fights that end in a knockout (Shango against BabyTuna in both roles, and PureLazy as attacker): in those, every stat counts for roughly three times as much as in a timeout, FDI and FDD lead, and heal efficiency is the weakest. The other 30% is the earlier timeout-style archetype runs (crit, dodge, heal, anti-heal, Higsy, mirror). A flat +10 on all six stats turned a lost KO fight into a win about 90% of the time. The ten rotating base stats showed no measurable effect in either kind of fight, so they only break ties. "ChatGPT rubric" loads the earlier six-stat estimate for comparison. A +30 check showed FDI gains slightly more per point at larger totals (about 25% more by +30) and FDD slightly less (about 15%), so large-budget plans may undervalue FDI a little.</p>
+            <div class="row" id="wpresets"></div>
+            <div class="wgrid" id="weights"></div>
+          </div>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <p>Ladder from the game's own data file (data_supertech.js, read 19 Oct 2026): level costs 5, 10, 25, 60, 200, 500, 1,200, 3,000, 8,000 chips per level in 20-level tiers, 260,000 per tech. Each level adds +0.2 to one base stat in a back-and-forth sweep (levels 1-10 run Dodge to Reflect Decrease, 11-20 run back). Each 20 levels adds the tech's signature stat: +1 or +2 points.</p>
+    <p>With equal weights on every stat the planner just buys the cheapest levels, because the rotating stats then outweigh the signature steps. Use real weights.</p>
+  </footer>
+</div>
+
+<script>
+// ==CORE-START==
+const BUCKETS = [5, 10, 25, 60, 200, 500, 1200, 3000, 8000];
+const BASE = ["D", "HR", "C", "CR", "Elec+", "Elec-", "Burn+", "Burn-", "Refl+", "Refl-"];
+const SIGS = ["FDI", "FDD", "SE", "SD", "HE", "HD"];
+const gainIdx = L => { const k = (L - 1) % 20; return k < 10 ? k : 19 - k; };
+const PREFIX = [0];
+for (let L = 0; L < 180; L++) PREFIX.push(PREFIX[L] + BUCKETS[Math.floor(L / 20)]);
+function techVals(t, w) {
+  const v = new Float64Array(181);
+  for (let L = t.cur + 1; L <= 180; L++) v[L] = v[L - 1] + 0.2 * w[BASE[gainIdx(L)]] + (L % 20 === 0 ? w[t.sig] * t.step : 0);
+  return v;
+}
+function capOf(techs) { return techs.reduce((s, t) => s + PREFIX[180] - PREFIX[t.cur], 0); }
+function solve(techs, w, n, tierOnly) {
+  const B = Math.floor(Math.min(n, capOf(techs)) / 5);
+  let dp = new Float64Array(B + 1);
+  const ch = [];
+  for (const t of techs) {
+    const v = techVals(t, w), nd = Float64Array.from(dp), c_ = new Int16Array(B + 1).fill(t.cur);
+    for (let L = t.cur + 1; L <= 180; L++) {
+      if (tierOnly && L % 20 !== 0) continue;
+      const c = (PREFIX[L] - PREFIX[t.cur]) / 5; if (c > B) break;
+      const val = v[L];
+      for (let b = c; b <= B; b++) { const x = dp[b - c] + val; if (x > nd[b]) { nd[b] = x; c_[b] = L; } }
+    }
+    dp = nd; ch.push(c_);
+  }
+  let b = B; const levels = new Array(techs.length);
+  for (let i = techs.length - 1; i >= 0; i--) { const L = ch[i][b]; levels[i] = L; b -= (PREFIX[L] - PREFIX[techs[i].cur]) / 5; }
+  return { levels, value: dp[B] };
+}
+function planCost(techs, levels) { return techs.reduce((s, t, i) => s + PREFIX[levels[i]] - PREFIX[t.cur], 0); }
+function statGains(techs, levels) {
+  const g = {}; for (const s of SIGS.concat(BASE)) g[s] = 0;
+  techs.forEach((t, i) => {
+    g[t.sig] += t.step * (Math.floor(levels[i] / 20) - Math.floor(t.cur / 20));
+    for (let l = t.cur + 1; l <= levels[i]; l++) g[BASE[gainIdx(l)]] += 0.2;
+  });
+  for (const k in g) g[k] = Math.round(g[k] * 10) / 10;
+  return g;
+}
+function buyOrder(techs, levels, w) {
+  const per = techs.map((t, i) => {
+    const out = []; let from = t.cur;
+    while (from < levels[i]) {
+      const end = Math.min(levels[i], (Math.floor(from / 20) + 1) * 20);
+      let val = 0;
+      for (let l = from + 1; l <= end; l++) { val += 0.2 * w[BASE[gainIdx(l)]]; if (l % 20 === 0) val += w[t.sig] * t.step; }
+      const chips = PREFIX[end] - PREFIX[from];
+      out.push({ name: t.name, from, to: end, chips, val, eff: val / chips }); from = end;
+    }
+    return out;
+  });
+  const idx = per.map(() => 0), res = [];
+  for (;;) {
+    let best = -1, be = -Infinity;
+    for (let i = 0; i < per.length; i++) if (idx[i] < per[i].length && per[i][idx[i]].eff > be) { be = per[i][idx[i]].eff; best = i; }
+    if (best < 0) break;
+    res.push(per[best][idx[best]++]);
+  }
+  return res;
+}
+// ==CORE-END==
+
+(function () {
+  const TECHS = [["SkyEagle", "FDI", 1, 120], ["Source Essence", "FDD", 1, 120], ["Biochemical", "FDI", 1, 140],
+    ["Plume", "HD", 2, 120], ["Mirage Realm", "SE", 2, 1], ["Crystal Prism", "FDD", 1, 120],
+    ["Timesand", "SE", 2, 120], ["Bionic", "SD", 2, 120], ["Eternal Pivot", "FDD", 1, 120],
+    ["Star Orbit", "HE", 2, 120], ["Hive", "HD", 2, 120]];
+  // Units: points of average signed margin of victory (Chillosaurus, WFSIM) per +1 stat point.
+  const SIMW = { FDI: 0.180, FDD: 0.219, SE: 0.076, SD: 0.048, HE: 0.106, HD: 0.075 }; BASE.forEach(b => SIMW[b] = 0.003);
+  const RUBRIC = { FDI: 0.453, FDD: 0.886, SE: 0.284, SD: 0.170, HE: 0.349, HD: 0.367 }; BASE.forEach(b => RUBRIC[b] = 0.003);
+  // Real-fight weights (20 Oct 2026): 70% KO-fight measurements (Shango vs BabyTuna both roles, PureLazy attacker) + 30% timeout-fight measurements above.
+  const REALW = { FDI: 0.497, FDD: 0.493, SE: 0.224, SD: 0.164, HE: 0.152, HD: 0.204 }; BASE.forEach(b => REALW[b] = 0.003);
+  const STARTER = REALW;
+  const $ = id => document.getElementById(id);
+  const fmt = x => Math.round(x).toLocaleString("en-US");
+  const f1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, "");
+  const full = { D: "Dodge", HR: "Hit rate", C: "Crit", CR: "Crit res", "Elec+": "Elec+", "Elec-": "Elec−", "Burn+": "Burn+", "Burn-": "Burn−", "Refl+": "Refl+", "Refl-": "Refl−" };
+  const lab = s => full[s] || s;
+
+  // build inputs
+  $("levels").innerHTML = TECHS.map((t, i) => `<label for="lv${i}">${t[0]} <span class="sig">${t[1]}</span></label><input id="lv${i}" type="number" min="0" max="180" step="1" value="${t[3]}">`).join("");
+  const wkeys = SIGS.concat(BASE);
+  $("weights").innerHTML = wkeys.map(k => `<div class="field"><label for="w_${k}">${lab(k)}</label><input id="w_${k}" type="number" min="0" step="0.001" value="${STARTER[k]}"></div>`).join("");
+  $("wpresets").innerHTML = `<button type="button" data-p="starter">Real fights (KO-weighted)</button><button type="button" data-p="timeout">Timeout-only sims</button><button type="button" data-p="rubric">ChatGPT rubric</button><button type="button" data-p="equal">All equal</button><button type="button" data-p="sig">Signature only</button>`;
+  $("presets").innerHTML = [5000, 20000, 50000, 100000, 250000, 500000].map(v => `<button type="button" data-n="${v}">${fmt(v)}</button>`).join("");
+
+  function readTechs() {
+    return TECHS.map((t, i) => {
+      let c = parseInt($("lv" + i).value, 10); if (!(c >= 0)) c = 0; c = Math.min(180, c);
+      return { name: t[0], sig: t[1], step: t[2], cur: c };
+    });
+  }
+  function readW() { const w = {}; wkeys.forEach(k => { let v = parseFloat($("w_" + k).value); w[k] = v >= 0 ? v : 0; }); return w; }
+  function readN() { let n = parseInt($("n").value, 10); return n >= 0 ? n : 0; }
+
+  let timer = null, lastPlan = "";
+  function schedule() { clearTimeout(timer); $("summary").style.opacity = ".6"; timer = setTimeout(run, 120); }
+  function run() {
+    const techs = readTechs(), w = readW(), n = readN(), cap = capOf(techs);
+    const tierOnly = $("tier").checked, r = solve(techs, w, n, tierOnly), cost = planCost(techs, r.levels), g = statGains(techs, r.levels);
+    const bought = r.levels.reduce((s, L, i) => s + L - techs[i].cur, 0);
+    $("summary").style.opacity = "";
+    $("summary").innerHTML = [["Chips spent", fmt(cost)], ["Left over", fmt(Math.max(0, n - cost))], ["Levels bought", String(bought)], ["Weighted value", r.value.toFixed(2)]].concat(tierOnly ? [nextTier(techs, r.levels)] : [])
+      .map(x => `<div class="sum"><span class="lab">${x[0]}</span><b>${x[1]}</b></div>`).join("");
+    const warn = $("warn");
+    if (n > cap) { warn.hidden = false; warn.textContent = `Your techs need only ${fmt(cap)} chips to reach level 180, so ${fmt(n - cap)} would be left over.`; }
+    else if (!Object.values(w).some(v => v > 0)) { warn.hidden = false; warn.textContent = "Every weight is zero, so nothing is worth buying."; }
+    else warn.hidden = true;
+
+    let rows = `<tr><th>Tech</th><th>Stat</th><th>Level</th><th class="r">Chips</th><th class="r">Signature</th></tr>`;
+    techs.forEach((t, i) => {
+      const L = r.levels[i], idle = L === t.cur, sg = t.step * (Math.floor(L / 20) - Math.floor(t.cur / 20));
+      const next = t.cur >= 180 ? "max" : fmt(PREFIX[Math.min(180, (Math.floor(t.cur / 20) + 1) * 20)] - PREFIX[t.cur]);
+      rows += `<tr class="${idle ? "idle" : ""}"><td>${t.name}</td><td><span class="sig">${t.sig}</span></td>` +
+        `<td class="num">${t.cur}${idle ? "" : ` <span class="arrow">→</span> ${L}`}</td>` +
+        `<td class="r">${idle ? "—" : fmt(PREFIX[L] - PREFIX[t.cur])}</td>` +
+        `<td class="r">${sg ? "+" + sg : idle ? `<span title="Chips to finish the current tier">next tier ${next}</span>` : "—"}</td></tr>`;
+    });
+    $("plan").innerHTML = rows;
+
+    const tile = s => `<div class="stat ${g[s] ? "" : "zero"}"><span class="lab">${lab(s)}</span><b>${g[s] ? "+" + f1(g[s]) : "0"}</b></div>`;
+    $("sigstats").innerHTML = SIGS.map(tile).join("");
+    $("basestats").innerHTML = BASE.map(tile).join("");
+
+    const ord = buyOrder(techs, r.levels, w); let run_ = 0;
+    $("order").innerHTML = ord.length ? ord.map(o => { run_ += o.chips; return `<li>${o.name} <span class="num">${o.from} → ${o.to}</span> <span class="c">${fmt(o.chips)} chips · running total ${fmt(run_)}</span></li>`; }).join("") : `<li style="list-style:none;margin-left:-1.6em" class="note">Nothing to buy at this budget and these weights.</li>`;
+
+    lastPlan = `Super Tech plan for ${fmt(n)} chips (spend ${fmt(cost)})\n` +
+      techs.map((t, i) => r.levels[i] === t.cur ? null : `${t.name}: ${t.cur} -> ${r.levels[i]} (${fmt(PREFIX[r.levels[i]] - PREFIX[t.cur])} chips)`).filter(Boolean).join("\n") +
+      "\nStat points gained: " + SIGS.concat(BASE).filter(s => g[s]).map(s => `${s} +${f1(g[s])}`).join(", ");
+  }
+
+  function nextTier(techs, levels) {
+    let best = null;
+    techs.forEach((t, i) => { const L = levels[i]; if (L >= 180) return; const c = PREFIX[Math.min(180, (Math.floor(L / 20) + 1) * 20)] - PREFIX[L]; if (!best || c < best.c) best = { c, name: t.name }; });
+    return ["Cheapest next tier", best ? `${fmt(best.c)} <span class="lab" style="text-transform:none;letter-spacing:0">${best.name}</span>` : "none"];
+  }
+  document.addEventListener("input", e => { if (e.target.matches("input[type=number]")) schedule(); });
+  $("tier").addEventListener("change", schedule);
+  $("presets").addEventListener("click", e => { const v = e.target.dataset.n; if (v) { $("n").value = v; schedule(); } });
+  $("wpresets").addEventListener("click", e => {
+    const p = e.target.dataset.p; if (!p) return;
+    wkeys.forEach(k => { $("w_" + k).value = p === "starter" ? REALW[k] : p === "timeout" ? SIMW[k] : p === "rubric" ? RUBRIC[k] : p === "equal" ? 1 : (SIGS.includes(k) ? REALW[k] : 0); });
+    schedule();
+  });
+  $("copy").addEventListener("click", () => {
+    const b = $("copy"), done = m => { b.textContent = m; setTimeout(() => b.textContent = "Copy plan as text", 1600); };
+    try { navigator.clipboard.writeText(lastPlan).then(() => done("Copied"), () => done("Clipboard blocked")); } catch (_) { done("Clipboard blocked"); }
+  });
+  // Cost ladder table (same numbers the solver uses)
+  $("ladder").innerHTML = `<tr><th>Levels</th><th class="r">Per level</th><th class="r">Tier total</th><th class="r">Cumulative</th></tr>` +
+    Array.from({ length: 9 }, (_, k) => `<tr><td class="num">${k * 20} <span class="arrow">→</span> ${k * 20 + 20}</td><td class="r">${fmt(PREFIX[k * 20 + 1] - PREFIX[k * 20])}</td><td class="r">${fmt(PREFIX[k * 20 + 20] - PREFIX[k * 20])}</td><td class="r">${fmt(PREFIX[k * 20 + 20])}</td></tr>`).join("");
+  // Persistence: URL hash (#s=...) beats browser storage beats defaults. Storage is per browser only.
+  const KEY = "supertech-planner:v2", ids = ["n"].concat(TECHS.map((_, i) => "lv" + i), wkeys.map(k => "w_" + k));
+  const snap = () => ({ v: 1, i: ids.map(id => $(id).value), t: $("tier").checked });
+  const DEFAULTS = snap();
+  function apply(o) {
+    if (!o || o.v !== 1 || !Array.isArray(o.i) || o.i.length !== ids.length) return false;
+    const vals = o.i.map(Number); if (vals.some(x => !isFinite(x) || x < 0)) return false;
+    ids.forEach((id, j) => { $(id).value = id.startsWith("lv") ? Math.min(180, Math.round(vals[j])) : vals[j]; });
+    $("tier").checked = o.t !== false; return true;
+  }
+  const store = { get() { try { return localStorage.getItem(KEY); } catch (_) { return null; } }, set(v) { try { v === null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, v); } catch (_) {} } };
+  const enc = o => btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const dec = t => { try { return JSON.parse(atob(t.replace(/-/g, "+").replace(/_/g, "/"))); } catch (_) { return null; } };
+  const m = /[#&]s=([\w-]+)/.exec(location.hash);
+  let fromHash = m && apply(dec(m[1]));
+  if (!fromHash) { const raw = store.get(); if (raw) { try { apply(JSON.parse(raw)); } catch (_) {} } }
+  const save = () => store.set(JSON.stringify(snap()));
+  if (fromHash) save();
+  document.addEventListener("input", e => { if (e.target.matches("input[type=number]")) save(); });
+  $("tier").addEventListener("change", save);
+  $("wpresets").addEventListener("click", save);
+  $("presets").addEventListener("click", save);
+  function flash(b, msg, orig) { b.textContent = msg; setTimeout(() => b.textContent = orig, 1600); }
+  $("share").addEventListener("click", () => {
+    const b = $("share"), url = location.href.split("#")[0] + "#s=" + enc(snap());
+    try { history.replaceState(null, "", url); } catch (_) {}
+    try { navigator.clipboard.writeText(url).then(() => flash(b, "Link copied", "Copy share link"), () => flash(b, "Copy it from the address bar", "Copy share link")); } catch (_) { flash(b, "Copy it from the address bar", "Copy share link"); }
+  });
+  $("reset").addEventListener("click", () => {
+    apply(DEFAULTS); store.set(null);
+    try { history.replaceState(null, "", location.href.split("#")[0]); } catch (_) {}
+    schedule();
+  });
+  run();
+})();
+</script>
